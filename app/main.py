@@ -16,7 +16,7 @@ from fastapi import FastAPI
 from app import __version__
 from app.config import Settings
 from app.database import Base, make_engine, make_session_factory
-from app.routers import monitors
+from app.routers import checks, monitors
 
 
 def create_app(
@@ -62,6 +62,8 @@ def create_app(
             "status": "/status",
         }
 
+    # Checks first so POST /monitors/check-all is not read as a monitor id.
+    app.include_router(checks.router)
     app.include_router(monitors.router)
     return app
 
