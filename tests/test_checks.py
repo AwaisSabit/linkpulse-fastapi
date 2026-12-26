@@ -70,6 +70,15 @@ def test_check_other_network_error_is_classified(client, make_monitor, fake_http
     assert body["error_type"] == "network"
 
 
+def test_check_invalid_url_error_is_classified(client, make_monitor, fake_http):
+    fake_http.exception = httpx.InvalidURL("Invalid port: ':1]'")
+    monitor = make_monitor()
+    body = client.post(f"/monitors/{monitor['id']}/check").json()
+    assert body["status"] == "down"
+    assert body["error_type"] == "network"
+    assert "proxy" in body["error_message"]
+
+
 def test_check_missing_monitor_is_404(client):
     assert client.post("/monitors/9999/check").status_code == 404
 

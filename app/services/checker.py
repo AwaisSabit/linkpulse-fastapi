@@ -36,6 +36,8 @@ def classify_error(exc: Exception) -> tuple[str, str]:
         if any(hint in lowered for hint in _DNS_HINTS):
             return "dns", f"DNS lookup failed: {message}"
         return "connection", f"Connection failed: {message}"
+    if isinstance(exc, httpx.InvalidURL):
+        return "network", f"Invalid URL or proxy configuration: {message}"
     if isinstance(exc, httpx.HTTPError):
         return "network", f"Network error: {message}"
     return "network", f"Unexpected error: {message}"
