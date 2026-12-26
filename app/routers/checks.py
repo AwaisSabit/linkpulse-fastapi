@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import Monitor
+from app.models import CheckResult, Monitor
 from app.routers.monitors import get_monitor_or_404
 from app.schemas import CheckAllResult, CheckOut
 from app.security import require_api_key
 from app.services.recording import run_check
+from app.services.stats import latest_check as find_latest_check
 
 router = APIRouter(prefix="/monitors", tags=["checks"])
 
@@ -68,3 +69,36 @@ def check_one(monitor_id: int, request: Request, session: Session = Depends(get_
         transport=request.app.state.http_transport,
         user_agent=request.app.state.settings.user_agent,
     )
+
+
+@router.get("/{monitor_id}/checks", response_model=list[CheckOut])
+def list_checks(
+    monitor_id: int,
+    session: Session = Depends(get_db),
+    status_filter: str | None = Query(default=None, alias="status"),
+    limit: int = Query(default=50, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+):
+    """List check history for one monitor, newest first."""
+    get_monitor_or_404(session, monitor_id)
+    if status_filter is not None and status_filter not in {"up", "down"}:
+        raise HTTPException(status_code=422, detail="status must be 'up' or 'down'")
+    stmt = (
+        select(CheckResult)
+        .where(CheckResult.monitor_id == monitor_id)
+        .order_by(CheckResult.checked_at.desc(), CheckResult.id.desc())
+    )
+    if status_filter is not None:
+        stmt = stmt.where(CheckResult.status == status_filter)
+    rows = list(session.scalars(stmt))
+    return rows[offset : offset + limit]
+
+
+@router.get("/{monitor_id}/checks/latest", response_model=CheckOut)
+def latest_check(monitor_id: int, session: Session = Depends(get_db)):
+    """Return the most recent check, or 404 if never checked."""
+    get_monitor_or_404(session, monitor_id)
+    check = find_latest_check(session, monitor_id)
+    if check is None:
+        raise HTTPException(status_code=404, detail="Monitor has not been checked yet")
+    return check
