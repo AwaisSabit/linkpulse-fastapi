@@ -16,7 +16,7 @@ from fastapi import FastAPI
 from app import __version__
 from app.config import Settings
 from app.database import Base, make_engine, make_session_factory
-from app.routers import checks, monitors, summary
+from app.routers import checks, incidents, monitors, summary
 
 
 def create_app(
@@ -66,6 +66,7 @@ def create_app(
     app.include_router(checks.router)
     app.include_router(monitors.router)
     app.include_router(summary.router)
+    app.include_router(incidents.router)
     return app
 
 
